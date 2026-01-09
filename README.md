@@ -1,4 +1,4 @@
-# AC Generator Simulator – Class 12 Physics
+# AC Generator Simulator –  Physics
 
 An interactive and mobile-friendly simulation demonstrating the working of an **AC Generator**, **Faraday’s Law**, and **Lenz’s Law** using **HTML5 Canvas and JavaScript**.
 
@@ -7,7 +7,7 @@ Users can:
 - Drag magnets to vary magnetic flux  
 - Observe induced EMF, voltmeter deflection, and AC waveform in real time  
 
-Designed for **Class 12 Physics** concept visualization and teaching support.
+Designed for **Physics concept visualization** and teaching support.
 
 🔗 **Live Demo:**  
 https://sites.google.com/view/ekr1/ac-generator-simulator
@@ -18,7 +18,6 @@ https://sites.google.com/view/ekr1/ac-generator-simulator
 - JavaScript (Canvas API)
 
 ## Use Case
-- Physics teachers (Class 12)
 - Students learning electromagnetic induction
 - Educational projects and demonstrations
 
