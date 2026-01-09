@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<title>AC Generator - Fixed Boundaries</title>
+	<script src="https://cdn.tailwindcss.com"></script>
+	<style>
+		#canvas {
+			touch-action: none;
+			max-width: 100%;
+			height: auto;
+			background: #fff;
+		}
+
+		input[type=range]::-webkit-slider-thumb {
+			height: 24px;
+			width: 24px;
+			border-radius: 50%;
+			background: #2563eb;
+			cursor: pointer;
+			-webkit-appearance: none;
+			margin-top: -8px;
+		}
+	</style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
+
+	<header class="bg-blue-700 text-white py-4 px-4 shadow-md text-center">
+		<h1 class="text-xl md:text-2xl font-bold tracking-tight">AC Generator Simulation</h1>
+	</header>
+
+	<main class="max-w-6xl mx-auto p-4 md:p-6">
+
+		<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+			<div
+				class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-center items-center text-center">
+				<span class="text-xs font-bold text-slate-400 uppercase mb-1 text-center">Faraday's Law</span>
+				<div class="text-xl md:text-2xl font-mono">
+					&epsilon; = -N &times; <span class="italic text-blue-600">d&phi;/dt</span>
+				</div>
+				<p class="text-[10px] text-slate-400 mt-2">Magnets are restricted from crossing the coil center.</p>
+			</div>
+
+			<div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+				<div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+					<button id="toggleBtn" onclick="toggleRotation()"
+                        class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-all active:scale-95 shadow-md">
+                        <span id="btnText">Start</span> Generator
+                    </button>
+
+					<div class="flex flex-col items-center sm:items-end w-full sm:w-auto">
+						<label class="text-xs font-bold text-slate-500 uppercase mb-1">Rotation Speed</label>
+						<div class="flex items-center gap-3 w-full">
+							<input type="range" min="0.01" max="0.3" step="0.01" value="0.05"
+                                oninput="updateSpeed(this.value)" id="speedSlider"
+                                class="flex-grow w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+							<span id="speedDisplay" class="font-mono font-bold text-blue-600 min-w-[40px]">0.05</span>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="bg-white rounded-xl shadow-lg overflow-hidden border border-slate-200 relative">
+			<canvas id="canvas" width="1000" height="550" class="block mx-auto"></canvas>
+		</div>
+
+	</main>
+  <footer class="max-w-4xl mx-auto px-6 py-8 text-center text-slate-400 text-xs">
+	  <p>Simulation demonstrates Electromagnetic Induction: Rotating a coil in a magnetic field induces an alternating
+		current (AC).</p>
+  </footer>
+
+	<script>
+		const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+
+        let angle = 0;
+        let speed = 0.05;
+        let isRunning = false;
+        let wave = [];
+        let draggingMagnet = null;
+
+        // Configuration
+        const centerX = 250;
+        const centerY = 260;
+        const coilRadius = 110; // The "No-Go" zone radius
+
+        let magnetLeft = { x: 40, y: 180, width: 40, height: 160 };
+        let magnetRight = { x: 420, y: 180, width: 40, height: 160 };
+
+        function getCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: (clientX - rect.left) * (canvas.width / rect.width),
+                y: (clientY - rect.top) * (canvas.height / rect.height)
+            };
+        }
+
+        function handleStart(e) {
+            const pos = getCoords(e);
+            if (pos.x > magnetLeft.x && pos.x < magnetLeft.x + magnetLeft.width && pos.y > magnetLeft.y && pos.y < magnetLeft.y + magnetLeft.height) { draggingMagnet = magnetLeft; } 
+            else if (pos.x > magnetRight.x && pos.x < magnetRight.x + magnetRight.width && pos.y > magnetRight.y && pos.y < magnetRight.y + magnetRight.height) { draggingMagnet = magnetRight; }
+        }
+
+        function handleMove(e) {
+            if (!draggingMagnet) return;
+            const pos = getCoords(e);
+            let newX = pos.x - draggingMagnet.width / 2;
+
+            // --- FIXED BOUNDARY LOGIC ---
+            if (draggingMagnet === magnetLeft) {
+                // Cannot go further right than the left edge of the rotating coil
+                const limitRight = centerX - coilRadius - draggingMagnet.width;
+                if (newX > limitRight) newX = limitRight;
+                if (newX < 10) newX = 10;
+            } else {
+                // Cannot go further left than the right edge of the rotating coil
+                const limitLeft = centerX + coilRadius;
+                if (newX < limitLeft) newX = limitLeft;
+                if (newX > 460) newX = 460; // Keep it on the left side of the UI split
+            }
+
+            draggingMagnet.x = newX;
+        }
+
+        canvas.addEventListener("mousedown", handleStart);
+        canvas.addEventListener("touchstart", handleStart, { passive: false });
+        window.addEventListener("mouseup", () => draggingMagnet = null);
+        window.addEventListener("touchend", () => draggingMagnet = null);
+        window.addEventListener("mousemove", handleMove);
+        window.addEventListener("touchmove", handleMove, { passive: false });
+
+        function toggleRotation() {
+            isRunning = !isRunning;
+            document.getElementById("btnText").innerText = isRunning ? "Stop" : "Start";
+            document.getElementById("toggleBtn").classList.toggle('bg-blue-600');
+            document.getElementById("toggleBtn").classList.toggle('bg-red-600');
+        }
+
+        function updateSpeed(val) {
+            speed = parseFloat(val);
+            document.getElementById("speedDisplay").innerText = val;
+        }
+
+        function drawMagnets() {
+            ctx.fillStyle = "#ef4444"; 
+            ctx.fillRect(magnetLeft.x, magnetLeft.y, magnetLeft.width, magnetLeft.height);
+            ctx.fillStyle = "#3b82f6";
+            ctx.fillRect(magnetRight.x, magnetRight.y, magnetRight.width, magnetRight.height);
+
+            ctx.fillStyle = "#334155";
+            ctx.font = "bold 20px sans-serif";
+            ctx.fillText("N", magnetLeft.x + 12, magnetLeft.y - 10);
+            ctx.fillText("S", magnetRight.x + 12, magnetRight.y - 10);
+
+            // Flux Lines
+            ctx.strokeStyle = "#22c55e"; 
+            ctx.setLineDash([5, 5]);
+            for (let i = 0; i < 6; i++) {
+                ctx.beginPath();
+                ctx.moveTo(magnetLeft.x + magnetLeft.width, magnetLeft.y + 10 + i * 25);
+                ctx.lineTo(magnetRight.x, magnetRight.y + 10 + i * 25);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+        }
+
+        function drawCoil(amplitude) {
+            const size = 100;
+            const x1 = centerX + size * Math.cos(angle);
+            const y1 = centerY + size * Math.sin(angle);
+            const x2 = centerX - size * Math.cos(angle);
+            const y2 = centerY - size * Math.sin(angle);
+
+            // Coil Line
+            ctx.strokeStyle = "#b45309"; 
+            ctx.lineWidth = 8;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            // Rotation Path
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, coilRadius, 0, 2 * Math.PI);
+            ctx.strokeStyle = "#e2e8f0";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // EMF Direction Arrow
+            const emf = amplitude * Math.sin(angle);
+            if (isRunning && Math.abs(emf) > 5) {
+                ctx.strokeStyle = "#f97316";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                if (emf > 0) {
+                    ctx.moveTo(centerX - 30, centerY - 15); ctx.lineTo(centerX - 10, centerY - 15);
+                    ctx.lineTo(centerX - 15, centerY - 20); ctx.moveTo(centerX - 10, centerY - 15);
+                    ctx.lineTo(centerX - 15, centerY - 10);
+                } else {
+                    ctx.moveTo(centerX + 30, centerY + 15); ctx.lineTo(centerX + 10, centerY + 15);
+                    ctx.lineTo(centerX + 15, centerY + 10); ctx.moveTo(centerX + 10, centerY + 15);
+                    ctx.lineTo(centerX + 15, centerY + 20);
+                }
+                ctx.stroke();
+            }
+        }
+
+        function drawVoltmeter(voltage) {
+            ctx.fillStyle = "#1e293b";
+            ctx.beginPath();
+            ctx.roundRect ? ctx.roundRect(620, 100, 180, 140, 12) : ctx.fillRect(620, 100, 180, 140);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(710, 200, 70, Math.PI, 0);
+            ctx.fillStyle = "white";
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#475569";
+            ctx.stroke();
+
+			      ctx.fillStyle = "#94a3b8";
+			      ctx.font = "bold 12px sans-serif";
+			      ctx.fillText("-V", 625, 200);
+			      ctx.fillText("0", 706, 220);
+			      ctx.fillText("+V", 780, 200);
+
+            let vAngle = (voltage / 180) * Math.PI; 
+            vAngle = Math.max(-Math.PI / 2, Math.min(vAngle, Math.PI / 2));
+            const x = 710 + 60 * Math.cos(Math.PI / 2 - vAngle);
+            const y = 200 - 60 * Math.sin(Math.PI / 2 - vAngle);
+
+            ctx.beginPath();
+            ctx.moveTo(710, 200);
+            ctx.lineTo(x, y);
+            ctx.strokeStyle = "#ef4444";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = "#475569";
+            ctx.font = "bold 14px sans-serif";
+            ctx.fillText("Voltmeter", 675, 85);
+        }
+
+        function drawSineGraph() {
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(500, 320, 470, 180);
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.strokeRect(500, 320, 470, 180);
+
+            ctx.beginPath();
+            ctx.moveTo(500, 410);
+            ctx.lineTo(970, 410);
+            ctx.strokeStyle = "#94a3b8";
+            ctx.stroke();
+
+            if (wave.length > 0) {
+                ctx.beginPath();
+                ctx.moveTo(500, 410 - wave[0]);
+                for (let i = 1; i < wave.length; i++) {
+                    ctx.lineTo(500 + i, 410 - wave[i]);
+                }
+                ctx.strokeStyle = "#16a34a";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = "#64748b";
+            ctx.font = "14px sans-serif";
+            ctx.fillText("Induced Voltage (AC Output)", 650, 520);
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Amplitude math: Closer magnets = higher voltage
+            // Min distance is now capped by the coilRadius
+            const currentDist = magnetRight.x - (magnetLeft.x + magnetLeft.width);
+            const minAllowedDist = (coilRadius * 2);
+            const maxRange = 400;
+            const normalized = 1 - Math.min(1, Math.max(0, (currentDist - minAllowedDist) / (maxRange - minAllowedDist)));
+            const amplitude = 180 * normalized;
+
+            if (isRunning) {
+                angle += speed;
+                const voltage = amplitude * Math.sin(angle);
+                wave.unshift(voltage);
+                if (wave.length > 470) wave.pop();
+                
+                drawMagnets();
+                drawCoil(amplitude);
+                drawVoltmeter(voltage);
+                drawSineGraph();
+            } else {
+                drawMagnets();
+                drawCoil(0);
+                drawVoltmeter(0);
+                drawSineGraph();
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+	</script>
+</body>
+
+</html>
